@@ -10,9 +10,26 @@
 
 #include <hardware/gralloc.h>
 #include <errno.h>
+#include <dlfcn.h>
 
 #include "drm-uapi/drm_fourcc.h"
 #include "util/log.h"
+
+int
+u_gralloc_get_module(const char *id, const struct hw_module_t **module)
+{
+   *module = NULL;
+   void *library = dlopen("libhardware.so", RTLD_NOW | RTLD_LOCAL);
+   if (!library)
+      return -ENOSYS;
+
+   int (*get_module)(const char *, const struct hw_module_t **) =
+      (int (*)(const char *, const struct hw_module_t **))
+      dlsym(library, "hw_get_module");
+   int ret = get_module ? get_module(id, module) : -ENOSYS;
+   dlclose(library);
+   return ret;
+}
 
 enum chroma_order {
    YCbCr,

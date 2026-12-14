@@ -41,6 +41,9 @@ extern struct u_gralloc *u_gralloc_fallback_create(void);
 
 /* Helpers for legacy grallocs */
 struct android_ycbcr;
+struct hw_module_t;
+
+int u_gralloc_get_module(const char *id, const struct hw_module_t **module);
 
 bool is_hal_format_yuv(int native);
 int get_hal_format_bpp(int native);

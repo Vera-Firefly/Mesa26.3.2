@@ -2198,7 +2198,7 @@ if build_machine.system() == 'windows'
   if prog_flex.found()
     # windows compatibility (uses <io.h> instead of <unistd.h> and _isatty,
     # _fileno functions)
-    prog_flex = [prog_flex, '--wincompat']
+    prog_flex = host_machine.system() == 'windows' ? [prog_flex, '--wincompat'] : [prog_flex]
   else
     prog_flex = [find_program('flex', 'lex', required : needs_flex_bison, disabler : true)]
   endif
@@ -2211,7 +2211,9 @@ if build_machine.system() == 'windows'
   # Note that we are using a C99 version here rather than C11,
   # because using a C11 version can cause the MSVC CRT headers to define
   # static_assert to _Static_assert, which breaks other parts of the CRT
-  prog_flex_cpp += '-D__STDC_VERSION__=199901'
+  if host_machine.system() == 'windows'
+    prog_flex_cpp += '-D__STDC_VERSION__=199901'
+  endif
 
   prog_bison = find_program('win_bison', required : false)
   if not prog_bison.found()

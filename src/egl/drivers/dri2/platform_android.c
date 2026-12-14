@@ -50,6 +50,8 @@
 #include "loader_dri_helper.h"
 #include "platform_android.h"
 #include "dri_util.h"
+#include "kopper_interface.h"
+#include <vulkan/vulkan_android.h>
 
 static struct dri_image *
 droid_create_image_from_buffer_info(
@@ -290,7 +292,7 @@ droid_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
                           native_window))
       goto cleanup_surface;
 
-   if (type == EGL_WINDOW_BIT) {
+   if (type == EGL_WINDOW_BIT && !dri2_dpy->kopper) {
       int format;
       int buffer_count;
       int min_undequeued_buffers;
@@ -353,6 +355,9 @@ droid_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
                 "Unsupported surfacetype/colorspace configuration");
       goto cleanup_surface;
    }
+
+   if (dri2_dpy->kopper)
+      dri2_surf->window = window;
 
    if (!dri2_create_drawable(dri2_dpy, config, dri2_surf, dri2_surf))
       goto cleanup_surface;
@@ -429,7 +434,10 @@ droid_swap_interval(_EGLDisplay *disp, _EGLSurface *surf, EGLint interval)
    struct dri2_egl_surface *dri2_surf = dri2_egl_surface(surf);
    struct ANativeWindow *window = dri2_surf->window;
 
-   if (ANativeWindow_setSwapInterval(window, interval))
+   struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
+   if (dri2_dpy->kopper)
+      kopperSetSwapInterval(dri2_surf->dri_drawable, interval);
+   else if (ANativeWindow_setSwapInterval(window, interval))
       return EGL_FALSE;
 
    surf->SwapInterval = interval;
@@ -612,6 +620,24 @@ droid_query_buffer_age(_EGLDisplay *disp, _EGLSurface *surface)
 
 /* The damage regions are unused; the Android EGL framework already takes
  * care of pushing them into ANativeWindow. */
+static EGLint
+droid_query_buffer_age_kopper(_EGLDisplay *disp, _EGLSurface *surface)
+{
+   return kopperQueryBufferAge(dri2_egl_surface(surface)->dri_drawable);
+}
+
+static EGLBoolean
+droid_swap_buffers_kopper(_EGLDisplay *disp, _EGLSurface *draw,
+                           const EGLint *rects, EGLint n_rects)
+{
+   struct dri2_egl_surface *surf = dri2_egl_surface(draw);
+   kopperSwapBuffers(surf->dri_drawable,
+                     __DRI2_FLUSH_CONTEXT | __DRI2_FLUSH_INVALIDATE_ANCILLARY,
+                     n_rects, rects);
+   kopperQuerySurfaceSize(surf->dri_drawable, &surf->base.Width, &surf->base.Height);
+   return EGL_TRUE;
+}
+
 static EGLBoolean
 droid_swap_buffers(_EGLDisplay *disp, _EGLSurface *draw,
 		   const EGLint *rects, EGLint n_rects)
@@ -868,6 +894,16 @@ droid_add_configs_for_visuals(_EGLDisplay *disp)
    }
 }
 
+static const struct dri2_egl_display_vtbl droid_display_kopper_vtbl = {
+   .create_window_surface = droid_create_window_surface,
+   .create_pbuffer_surface = droid_create_pbuffer_surface,
+   .destroy_surface = droid_destroy_surface,
+   .swap_buffers = droid_swap_buffers_kopper,
+   .swap_interval = droid_swap_interval,
+   .query_buffer_age = droid_query_buffer_age_kopper,
+   .query_surface = droid_query_surface,
+};
+
 static const struct dri2_egl_display_vtbl droid_display_vtbl = {
    .authenticate = NULL,
    .create_window_surface = droid_create_window_surface,
@@ -1007,6 +1043,48 @@ static const struct dri_loader_funcs droid_swrast_image_loader_funcs = {
    .image = &droid_image_loader_extension,
    .swrast = &swrast_loader_extension,
    .mutable_render_buffer = &droid_mutable_render_buffer_extension,
+};
+
+static_assert(sizeof(struct kopper_vk_surface_create_storage) >=
+              sizeof(VkAndroidSurfaceCreateInfoKHR), "");
+
+static void
+droid_kopper_surface_info(void *draw, struct kopper_loader_info *out)
+{
+   struct dri2_egl_surface *surf = draw;
+   if (!surf->window)
+      return;
+   VkAndroidSurfaceCreateInfoKHR *asci = (VkAndroidSurfaceCreateInfoKHR *)&out->bos;
+   asci->sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+   asci->pNext = NULL;
+   asci->flags = 0;
+   asci->window = surf->window;
+   out->has_alpha = surf->base.Config->AlphaSize > 0;
+   out->present_opaque = surf->base.PresentOpaque;
+   out->initial_swap_interval = surf->base.SwapInterval;
+}
+
+static void
+droid_kopper_drawable_info(struct dri_drawable *draw, int *w, int *h, void *priv)
+{
+   struct dri2_egl_surface *surf = priv;
+   if (surf->window) {
+      surf->base.Width = ANativeWindow_getWidth(surf->window);
+      surf->base.Height = ANativeWindow_getHeight(surf->window);
+   }
+   *w = surf->base.Width;
+   *h = surf->base.Height;
+}
+
+static const __DRIkopperLoaderExtension droid_kopper_extension = {
+   .SetSurfaceCreateInfo = droid_kopper_surface_info,
+   .GetDrawableInfo = droid_kopper_drawable_info,
+   .getCapability = droid_get_capability,
+};
+
+static const struct dri_loader_funcs droid_kopper_loader_funcs = {
+   .image_lookup = &image_lookup_extension,
+   .kopper = &droid_kopper_extension,
 };
 
 static EGLBoolean
@@ -1173,31 +1251,46 @@ dri2_initialize_android(_EGLDisplay *disp)
    struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
    const char *err;
 
-   dri2_dpy->gralloc = u_gralloc_create(U_GRALLOC_TYPE_AUTO);
-   if (dri2_dpy->gralloc == NULL) {
-      err = "DRI2: failed to get gralloc";
-      goto cleanup;
-   }
-
-   bool force_pure_swrast = debug_get_bool_option("MESA_ANDROID_NO_KMS_SWRAST", false);
-
-   if (!force_pure_swrast)
-      device_opened = droid_open_device(disp, disp->Options.ForceSoftware);
-
-   if ((!device_opened && disp->Options.ForceSoftware) ||
-       force_pure_swrast) {
-      dri2_dpy->driver_name = strdup("swrast");
-      dri2_dpy->loader_funcs = &droid_swrast_image_loader_funcs;
+   if (disp->Options.Zink) {
+      dri2_dpy->driver_name = strdup("zink");
+      dri2_dpy->loader_funcs = &droid_kopper_loader_funcs;
       dri2_dpy->fd_render_gpu = -1;
       dri2_dpy->pure_swrast = true;
       dri2_detect_swrast_kopper(disp);
-
-      if (!dri2_create_screen(disp)) {
-         err = "DRI2: Failed to create swrast screen";
+      if (!dri2_dpy->kopper || !dri2_create_screen(disp)) {
+         err = "DRI2: failed to create Android Zink Kopper screen";
+         goto cleanup;
+      }
+      disp->Device = _eglFindDevice(-1, true);
+      device_opened = EGL_TRUE;
+   } else {
+      dri2_dpy->gralloc = u_gralloc_create(U_GRALLOC_TYPE_AUTO);
+      if (dri2_dpy->gralloc == NULL) {
+         err = "DRI2: failed to get gralloc";
          goto cleanup;
       }
 
-      device_opened = EGL_TRUE;
+      bool force_pure_swrast = debug_get_bool_option("MESA_ANDROID_NO_KMS_SWRAST", false);
+
+      if (!force_pure_swrast)
+         device_opened = droid_open_device(disp, disp->Options.ForceSoftware);
+
+      if ((!device_opened && disp->Options.ForceSoftware) ||
+          force_pure_swrast) {
+         dri2_dpy->driver_name = strdup("swrast");
+         dri2_dpy->loader_funcs = &droid_swrast_image_loader_funcs;
+         dri2_dpy->fd_render_gpu = -1;
+         dri2_dpy->pure_swrast = true;
+         dri2_detect_swrast_kopper(disp);
+
+         if (!dri2_create_screen(disp)) {
+            err = "DRI2: Failed to create swrast screen";
+            goto cleanup;
+         }
+
+         device_opened = EGL_TRUE;
+      }
+
    }
 
    if (!device_opened) {
@@ -1286,7 +1379,7 @@ dri2_initialize_android(_EGLDisplay *disp)
    /* Fill vtbl last to prevent accidentally calling virtual function during
     * initialization.
     */
-   dri2_dpy->vtbl = &droid_display_vtbl;
+   dri2_dpy->vtbl = dri2_dpy->kopper ? &droid_display_kopper_vtbl : &droid_display_vtbl;
 
    return EGL_TRUE;
 

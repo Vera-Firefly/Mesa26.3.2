@@ -1748,7 +1748,7 @@ zink_destroy_screen(struct pipe_screen *pscreen)
    }
    simple_mtx_destroy(&screen->bindless_handles.lock);
 
-   if (screen->loader_lib)
+   if (screen->loader_lib && !screen->loader_lib_borrowed)
       util_dl_close(screen->loader_lib);
 
 #ifdef HAVE_LIBDRM
@@ -3513,7 +3513,19 @@ zink_internal_create_screen(const struct pipe_screen_config *config, int64_t dev
 
    u_trace_state_init();
 
-   screen->loader_lib = util_dl_open(VK_LIBNAME);
+#if DETECT_OS_ANDROID
+   const char *loader_handle = os_get_option("VULKAN_PTR");
+   if (loader_handle && *loader_handle) {
+      char *end = NULL;
+      uintptr_t handle = strtoull(loader_handle, &end, 16);
+      if (handle && end && !*end) {
+         screen->loader_lib = (struct util_dl_library *)handle;
+         screen->loader_lib_borrowed = true;
+      }
+   }
+#endif
+   if (!screen->loader_lib)
+      screen->loader_lib = util_dl_open(VK_LIBNAME);
    if (!screen->loader_lib) {
       if (!screen->driver_name_is_inferred)
          mesa_loge("ZINK: failed to load "VK_LIBNAME);

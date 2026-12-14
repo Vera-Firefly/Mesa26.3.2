@@ -329,7 +329,7 @@ nir_opt_undef(nir_shader *shader)
       }
    }
 
-   if (shader->info.use_legacy_math_rules)
+   if (shader->info.use_legacy_math_rules || shader->options->disallow_undef_to_nan)
       options.disallow_undef_to_nan = true;
 
    bool progress = nir_shader_instructions_pass(shader,

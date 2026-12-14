@@ -102,6 +102,9 @@ ANativeWindow_setUsage(ANativeWindow *window, uint64_t usage)
    return 0;
 }
 
+int32_t ANativeWindow_getWidth(ANativeWindow *window) { return 0; }
+int32_t ANativeWindow_getHeight(ANativeWindow *window) { return 0; }
+
 int
 ANativeWindow_setSharedBufferMode(ANativeWindow *window,
                                   bool sharedBufferMode)

@@ -1265,6 +1265,7 @@ zink_screen_init_compiler(struct zink_screen *screen)
 {
    static const struct nir_shader_compiler_options
    default_options = {
+      .disallow_undef_to_nan = true,
       .io_options = nir_io_has_intrinsics | nir_io_mediump_is_32bit,
       .lower_scmp = true,
       .lower_fdph = true,

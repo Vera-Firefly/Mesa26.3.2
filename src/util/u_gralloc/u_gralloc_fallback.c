@@ -178,7 +178,7 @@ u_gralloc_fallback_create()
    struct fallback_gralloc *gr = CALLOC_STRUCT(fallback_gralloc);
    int err = 0;
 
-   err = hw_get_module(GRALLOC_HARDWARE_MODULE_ID,
+   err = u_gralloc_get_module(GRALLOC_HARDWARE_MODULE_ID,
                        (const hw_module_t **)&gr->gralloc_module);
 
    if (err) {

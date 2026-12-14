@@ -291,6 +291,7 @@ typedef enum {
 MESA_DEFINE_CPP_ENUM_BITFIELD_OPERATORS(nir_float_muladd_support)
 
 typedef struct nir_shader_compiler_options {
+   bool disallow_undef_to_nan;
    bool lower_fdiv;
    nir_float_muladd_support float_mul_add16;
    nir_float_muladd_support float_mul_add32;

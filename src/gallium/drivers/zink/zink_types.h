@@ -1438,6 +1438,7 @@ struct zink_screen {
    const char *device_name;
 
    struct util_dl_library *loader_lib;
+   bool loader_lib_borrowed;
    PFN_vkGetInstanceProcAddr vk_GetInstanceProcAddr;
    PFN_vkGetDeviceProcAddr vk_GetDeviceProcAddr;
 
