@@ -38,6 +38,7 @@
 #include <drm-uapi/drm_fourcc.h>
 #include <sync/sync.h>
 #include <sys/types.h>
+#include <system/window.h>
 
 #include "util/compiler.h"
 #include "util/libsync.h"
@@ -297,6 +298,14 @@ droid_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
       int buffer_count;
       int min_undequeued_buffers;
 
+      if (disp->Options.Kgsl) {
+         if (native_window_api_connect(window, NATIVE_WINDOW_API_EGL)) {
+            _eglError(EGL_BAD_NATIVE_WINDOW, "droid_create_surface: connect");
+            goto cleanup_surface;
+         }
+         dri2_surf->window_connected = true;
+      }
+
       format = ANativeWindow_getFormat(window);
       if (format < 0) {
          _eglError(EGL_BAD_NATIVE_WINDOW, "droid_create_surface");
@@ -370,6 +379,8 @@ droid_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
    return &dri2_surf->base;
 
 cleanup_surface:
+   if (dri2_surf->window_connected)
+      native_window_api_disconnect(window, NATIVE_WINDOW_API_EGL);
    if (dri2_surf->color_buffers_count)
       free(dri2_surf->color_buffers);
    free(dri2_surf);
@@ -401,6 +412,8 @@ droid_destroy_surface(_EGLDisplay *disp, _EGLSurface *surf)
       if (dri2_surf->buffer)
          droid_window_cancel_buffer(dri2_surf);
 
+      if (dri2_surf->window_connected)
+         native_window_api_disconnect(dri2_surf->window, NATIVE_WINDOW_API_EGL);
       ANativeWindow_release(dri2_surf->window);
    }
 
@@ -1092,7 +1105,9 @@ droid_load_driver(_EGLDisplay *disp, bool swrast)
 {
    struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
 
-   if (disp->Options.Zink)
+   if (disp->Options.Kgsl)
+      dri2_dpy->driver_name = strdup("kgsl");
+   else if (disp->Options.Zink)
       dri2_dpy->driver_name = strdup("zink");
    else
       dri2_dpy->driver_name = loader_get_driver_for_fd(dri2_dpy->fd_render_gpu);
@@ -1182,6 +1197,19 @@ droid_open_device(_EGLDisplay *disp, bool swrast)
    const unsigned node_type = DRM_NODE_RENDER;
 #else
    const unsigned node_type = swrast ? DRM_NODE_PRIMARY : DRM_NODE_RENDER;
+#endif
+
+#ifdef HAVE_FREEDRENO_KGSL
+   if (disp->Options.Kgsl && !swrast) {
+      dri2_dpy->fd_render_gpu = loader_open_device("/dev/kgsl-3d0");
+      if (dri2_dpy->fd_render_gpu < 0)
+         return EGL_FALSE;
+      if (droid_probe_device(disp, false))
+         return EGL_TRUE;
+      close(dri2_dpy->fd_render_gpu);
+      dri2_dpy->fd_render_gpu = -1;
+      return EGL_FALSE;
+   }
 #endif
 
    if (__system_property_get("drm.gpu.vendor_name", vendor_buf) > 0)
@@ -1300,7 +1328,10 @@ dri2_initialize_android(_EGLDisplay *disp)
 
    dri2_dpy->fd_display_gpu = dri2_dpy->fd_render_gpu;
 
-   if (!dri2_dpy->pure_swrast && !dri2_setup_device(disp, false)) {
+   if (disp->Options.Kgsl)
+      disp->Device = _eglFindDevice(-1, true);
+
+   if (!dri2_dpy->pure_swrast && !disp->Options.Kgsl && !dri2_setup_device(disp, false)) {
       err = "DRI2: failed to setup EGLDevice";
       goto cleanup;
    }

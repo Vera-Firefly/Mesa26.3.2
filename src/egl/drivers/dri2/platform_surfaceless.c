@@ -387,6 +387,19 @@ dri2_initialize_surfaceless(_EGLDisplay *disp)
    /* When ForceSoftware is false, we try the HW driver.  When ForceSoftware
     * is true, we try kms_swrast and swrast in order.
     */
+#ifdef HAVE_FREEDRENO_KGSL
+   if (disp->Options.Kgsl && !disp->Options.ForceSoftware) {
+      dri2_dpy->fd_render_gpu = loader_open_device("/dev/kgsl-3d0");
+      if (dri2_dpy->fd_render_gpu >= 0) {
+         dri2_dpy->fd_display_gpu = dri2_dpy->fd_render_gpu;
+         dri2_dpy->driver_name = strdup("kgsl");
+         dri2_dpy->loader_funcs = &image_loader_funcs;
+         driver_loaded = dri2_create_screen(disp);
+         if (driver_loaded)
+            disp->Device = _eglFindDevice(-1, true);
+      }
+   } else
+#endif
    driver_loaded = surfaceless_probe_device(disp, disp->Options.ForceSoftware,
                                             disp->Options.Zink);
    if (!driver_loaded && disp->Options.ForceSoftware) {

@@ -504,6 +504,21 @@ fd_get_device_reset_status(struct pipe_context *pctx)
    return status;
 }
 
+static enum pipe_reset_status
+fd_get_device_reset_status_direct(struct pipe_context *pctx)
+{
+   struct fd_context *ctx = fd_context(pctx);
+   enum fd_reset_status status;
+   if (fd_pipe_get_reset_status(ctx->pipe, &status))
+      return PIPE_UNKNOWN_CONTEXT_RESET;
+   switch (status) {
+   case FD_RESET_NO_ERROR: return PIPE_NO_RESET;
+   case FD_RESET_GUILTY: return PIPE_GUILTY_CONTEXT_RESET;
+   case FD_RESET_INNOCENT: return PIPE_INNOCENT_CONTEXT_RESET;
+   default: return PIPE_UNKNOWN_CONTEXT_RESET;
+   }
+}
+
 static bool
 fd_trace_record_ts(struct u_trace *ut, void *cs, void *timestamps,
                    uint64_t offset_B, uint32_t flags)
@@ -671,7 +686,8 @@ fd_context_init(struct fd_context *ctx, struct pipe_screen *pscreen,
 
    ctx->in_fence_fd = -1;
 
-   if (fd_device_version(screen->dev) >= FD_VERSION_ROBUSTNESS) {
+   if (!(fd_get_features(screen->dev) & FD_FEATURE_DIRECT_RESET) &&
+       fd_device_version(screen->dev) >= FD_VERSION_ROBUSTNESS) {
       ctx->context_reset_count = fd_get_reset_count(ctx, true);
       ctx->global_reset_count = fd_get_reset_count(ctx, false);
    }
@@ -690,7 +706,8 @@ fd_context_init(struct fd_context *ctx, struct pipe_screen *pscreen,
    pctx->flush = fd_context_flush;
    pctx->emit_string_marker = fd_emit_string_marker;
    pctx->set_debug_callback = fd_set_debug_callback;
-   pctx->get_device_reset_status = fd_get_device_reset_status;
+   pctx->get_device_reset_status = fd_get_features(screen->dev) & FD_FEATURE_DIRECT_RESET ?
+      fd_get_device_reset_status_direct : fd_get_device_reset_status;
    pctx->create_fence_fd = fd_create_pipe_fence_fd;
    pctx->fence_server_sync = fd_pipe_fence_server_sync;
    pctx->fence_server_signal = fd_pipe_fence_server_signal;

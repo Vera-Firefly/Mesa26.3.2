@@ -668,7 +668,7 @@ fd_init_screen_caps(struct fd_screen *screen)
    caps->query_timestamp =
    caps->query_time_elapsed =
       /* only a4xx, requires new enough kernel so we know max_freq: */
-      (screen->max_freq > 0) && (is_a4xx(screen) || is_a5xx(screen) || is_a6xx(screen));
+      (screen->has_timestamp || screen->max_freq > 0) && (is_a4xx(screen) || is_a5xx(screen) || is_a6xx(screen));
    caps->timer_resolution = fd_ticks_to_ns(1);
    caps->query_buffer_object =
    caps->query_so_overflow =
@@ -684,6 +684,8 @@ fd_init_screen_caps(struct fd_screen *screen)
    caps->query_memory_info = get_memory_size(screen) != 0;
 
    caps->uma = true;
+   if (fd_get_features(screen->dev) & FD_FEATURE_IMPORT_DMABUF)
+      caps->dmabuf = DRM_PRIME_CAP_IMPORT;
    caps->memobj = fd_device_version(screen->dev) >= FD_VERSION_MEMORY_FD;
    caps->native_fence_fd = fd_device_version(screen->dev) >= FD_VERSION_FENCE_FD;
    caps->fence_signal = screen->has_syncobj;

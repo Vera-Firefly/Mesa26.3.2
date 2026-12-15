@@ -358,6 +358,7 @@ struct dri2_egl_surface {
 #ifdef HAVE_ANDROID_PLATFORM
    struct ANativeWindow *window;
    struct ANativeWindowBuffer *buffer;
+   bool window_connected;
 
    /* in-fence associated with buffer, -1 once passed down to dri layer: */
    int in_fence_fd;

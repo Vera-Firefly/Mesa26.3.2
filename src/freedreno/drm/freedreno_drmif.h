@@ -179,6 +179,21 @@ enum fd_version {
    FD_VERSION_VA_SIZE = 9,
 };
 enum fd_version fd_device_version(struct fd_device *dev);
+
+enum fd_reset_status {
+   FD_RESET_NO_ERROR,
+   FD_RESET_GUILTY,
+   FD_RESET_INNOCENT,
+   FD_RESET_UNKNOWN,
+};
+
+enum fd_features {
+   FD_FEATURE_DIRECT_RESET = 1,
+   FD_FEATURE_IMPORT_DMABUF = 2,
+};
+
+uint32_t fd_get_features(struct fd_device *dev);
+int fd_pipe_get_reset_status(struct fd_pipe *pipe, enum fd_reset_status *status);
 void fd_device_disable_explicit_sync_heuristic(struct fd_device *dev);
 
 bool fd_has_syncobj(struct fd_device *dev);

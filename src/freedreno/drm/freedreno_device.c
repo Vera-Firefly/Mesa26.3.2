@@ -24,6 +24,10 @@ struct fd_device *msm_device_new(int fd, drmVersionPtr version);
 struct fd_device *virtio_device_new(int fd, drmVersionPtr version);
 #endif
 
+#ifdef HAVE_FREEDRENO_KGSL
+struct fd_device *kgsl_device_new(int fd);
+#endif
+
 uint64_t os_page_size = 4096;
 
 struct fd_device *
@@ -32,14 +36,21 @@ fd_device_new(int fd)
    struct fd_device *dev = NULL;
    drmVersionPtr version;
    bool use_heap = false;
+   bool support_use_heap = true;
 
    os_get_page_size(&os_page_size);
 
    /* figure out if we are kgsl or msm drm driver: */
    version = drmGetVersion(fd);
    if (!version) {
+#ifdef HAVE_FREEDRENO_KGSL
+      dev = kgsl_device_new(fd);
+      support_use_heap = false;
+      goto out;
+#else
       ERROR_MSG("cannot get version: %s", strerror(errno));
       return NULL;
+#endif
    }
 
 #ifdef HAVE_FREEDRENO_VIRTIO
@@ -70,6 +81,7 @@ fd_device_new(int fd)
    } else if (!strcmp(version->name, "kgsl")) {
       DEBUG_MSG("kgsl DRM device");
       dev = kgsl_device_new(fd);
+      support_use_heap = false;
 #endif
    }
 
@@ -102,7 +114,7 @@ out:
    simple_mtx_init(&dev->submit_lock, mtx_plain);
    simple_mtx_init(&dev->suballoc_lock, mtx_plain);
 
-   if (!use_heap) {
+   if (support_use_heap && !use_heap) {
       struct fd_pipe *pipe = fd_pipe_new(dev, FD_PIPE_3D);
 
       if (!pipe)
@@ -117,7 +129,7 @@ out:
       fd_pipe_del(pipe);
    }
 
-   if (use_heap) {
+   if (support_use_heap && use_heap) {
       dev->ring_heap = fd_bo_heap_new(dev, RING_FLAGS);
       dev->default_heap = fd_bo_heap_new(dev, 0);
    }
@@ -155,6 +167,10 @@ fd_device_open(void)
 #ifdef HAVE_FREEDRENO_VIRTIO
    if (fd < 0)
       fd = drmOpenWithType("virtio_gpu", NULL, DRM_NODE_RENDER);
+#endif
+#ifdef HAVE_FREEDRENO_KGSL
+   if (fd < 0)
+      fd = open("/dev/kgsl-3d0", O_RDWR | O_CLOEXEC);
 #endif
    if (fd < 0)
       return NULL;
@@ -240,6 +256,12 @@ bool
 fd_dbg(void)
 {
    return debug_get_option_libgl();
+}
+
+uint32_t
+fd_get_features(struct fd_device *dev)
+{
+   return dev->features;
 }
 
 bool
