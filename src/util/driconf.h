@@ -187,6 +187,10 @@
    DRI_CONF_OPT_B(allow_vertex_texture_bias, def, \
                   "Allow GL2 vertex shaders to have access to texture2D/textureCube with bias variants")
 
+#define DRI_CONF_ALLOW_GLSL_LEGACY_COMPATIBILITY(def) \
+   DRI_CONF_OPT_B(allow_glsl_legacy_compatibility, def, \
+                  "Allow legacy desktop GLSL extension syntax and unwritten varyings")
+
 #define DRI_CONF_FORCE_GLSL_VERSION(def) \
    DRI_CONF_OPT_I(force_glsl_version, def, 0, 999, \
                   "Force a GLSL version as if it was an explicit #version line")

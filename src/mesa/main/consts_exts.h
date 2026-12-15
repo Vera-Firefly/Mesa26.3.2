@@ -521,6 +521,7 @@ struct gl_constants
     * of spec, but it can make some apps work that otherwise wouldn't.
     */
    GLboolean ForceGLSLExtensionsWarn;
+   GLboolean AllowGLSLLegacyCompatibility;
 
    /**
     * Force all shaders to behave as if they were declared with the
