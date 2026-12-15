@@ -26,6 +26,8 @@
 #include "dri_context.h"
 #include "dri_screen.h"
 
+PUBLIC unsigned dri_get_vtest_frontbuffer(struct dri_drawable *drawable);
+
 
 struct dri2_format_mapping {
    int dri_fourcc;

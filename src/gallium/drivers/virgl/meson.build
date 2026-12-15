@@ -26,7 +26,9 @@ libvirgl = static_library(
 
 virgl_deps = [libvirgl]
 if not with_platform_windows
-  virgl_deps += libvirgldrm
+  if dep_libdrm.found()
+    virgl_deps += libvirgldrm
+  endif
   virgl_deps += libvirglvtest
 endif
 

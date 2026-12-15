@@ -23,7 +23,7 @@
 
 #include <string.h>
 #ifndef _WIN32
-#include <libsync.h>
+#include "util/libsync.h"
 #endif
 
 #include "pipe/p_shader_tokens.h"

@@ -171,7 +171,9 @@ endif
 if with_gallium_virgl
   subdir('winsys/virgl/common')
   if not with_platform_windows
-    subdir('winsys/virgl/drm')
+    if dep_libdrm.found()
+      subdir('winsys/virgl/drm')
+    endif
     subdir('winsys/virgl/vtest')
   endif
   subdir('drivers/virgl')

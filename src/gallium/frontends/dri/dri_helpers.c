@@ -30,7 +30,25 @@
 #include "util/libsync.h"
 
 #include "dri_helpers.h"
+#include "dri_drawable.h"
+#ifdef HAVE_VIRGL
+#include "virgl/virgl_resource.h"
+#include "virgl/vtest/virgl_vtest_public.h"
+#endif
 #include "loader_dri_helper.h"
+
+unsigned
+dri_get_vtest_frontbuffer(struct dri_drawable *drawable)
+{
+#ifdef HAVE_VIRGL
+   struct pipe_resource *res = drawable->textures[ST_ATTACHMENT_FRONT_LEFT];
+   if (res && res->screen->resource_get_handle == virgl_resource_get_handle) {
+      struct virgl_screen *screen = virgl_screen(res->screen);
+      return virgl_vtest_resource_id(screen->vws, virgl_resource(res)->hw_res);
+   }
+#endif
+   return 0;
+}
 
 static bool
 dri2_is_opencl_interop_loaded_locked(struct dri_screen *screen)

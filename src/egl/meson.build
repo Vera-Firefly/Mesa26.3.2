@@ -71,6 +71,9 @@ g_egldispatchstubs = custom_target(
 )
 
 if with_dri
+  if with_gallium_virgl
+    files_egl += files('drivers/dri2/egl_vtest.c')
+  endif
   files_egl += files(
     'drivers/dri2/egl_dri2.c',
     'drivers/dri2/egl_dri2.h',

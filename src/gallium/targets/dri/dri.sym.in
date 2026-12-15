@@ -67,6 +67,7 @@
 		dri_server_wait_sync;
 		dri_set_blob_cache_funcs;
 		dri_get_pipe_screen;
+		dri_get_vtest_frontbuffer;
 		dri_get_drm_device_info;
 		dri3*;
 		loader_dri3*;

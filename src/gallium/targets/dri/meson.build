@@ -39,6 +39,8 @@ else
   libgallium_name = 'gallium-@0@'.format(meson.project_version())
 endif
 
+libgallium_name += get_option('gallium-lib-suffix')
+
 libgallium_dri = shared_library(
   libgallium_name,
   files('dri_target.c'),

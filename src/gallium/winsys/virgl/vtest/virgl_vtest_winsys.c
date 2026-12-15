@@ -43,6 +43,12 @@ static void *virgl_vtest_resource_map(struct virgl_winsys *vws,
 static void virgl_vtest_resource_unmap(struct virgl_winsys *vws,
                                        struct virgl_hw_res *res);
 
+unsigned
+virgl_vtest_resource_id(struct virgl_winsys *vws, struct virgl_hw_res *res)
+{
+   return vws->resource_map == virgl_vtest_resource_map && res ? res->res_handle : 0;
+}
+
 static inline bool can_cache_resource_with_bind(uint32_t bind)
 {
    return bind == VIRGL_BIND_CONSTANT_BUFFER ||

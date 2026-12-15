@@ -578,6 +578,7 @@ option(
   description : 'Enable direct rendering in GLX and EGL for DRI',
 )
 
+option('gallium-lib-suffix', type : 'string', value : '')
 option('egl-lib-suffix',
   type : 'string',
   value : '',

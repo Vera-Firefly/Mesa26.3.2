@@ -256,7 +256,7 @@ DRM_DRIVER_DESCRIPTOR_STUB(msm)
 DRM_DRIVER_DESCRIPTOR_STUB(kgsl)
 #endif
 
-#if defined(GALLIUM_VIRGL)
+#if defined(GALLIUM_VIRGL) && defined(HAVE_LIBDRM)
 #include "virgl/drm/virgl_drm_public.h"
 #include "virgl/virgl_public.h"
 

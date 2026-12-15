@@ -54,13 +54,14 @@ libdri = static_library(
   [ files_libdri, sha1_h ],
   include_directories : [
     inc_include, inc_util, inc_mesa, inc_src, inc_gallium,
-    inc_gallium_aux, inc_util, inc_gallium_drivers, inc_loader,
+    inc_gallium_aux, inc_util, inc_gallium_drivers, inc_loader, inc_virtio, inc_gallium_winsys,
   ],
   c_args : [libdri_c_args],
   gnu_symbol_visibility : 'hidden',
   dependencies : [
     dep_libdrm,
     idep_mesautil,
+    idep_nir,
     deps_for_libdri,
   ],
   link_with : [libloader],
