@@ -2,7 +2,7 @@
 	global:
 		egl*;
 		MesaGLInteropEGL*;
-		MesaEGLGetVtestFrontbuffer;
+		MesaEGLGetVtestFrontbuffer*;
 	local:
 		*;
 };
