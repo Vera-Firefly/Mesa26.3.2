@@ -46,7 +46,6 @@ u_driconf_fill_st_options(struct st_config_options *options,
    query_bool_option(allow_vertex_texture_bias);
    query_bool_option(force_compat_shaders);
    query_bool_option(force_glsl_extensions_warn);
-   query_bool_option(allow_glsl_legacy_compatibility);
    query_int_option(force_glsl_version);
    query_int_option(default_glsl_version);
    query_int_option(limit_max_texture_size);

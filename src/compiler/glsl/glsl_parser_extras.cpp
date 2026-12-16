@@ -347,7 +347,6 @@ _mesa_glsl_parse_state::_mesa_glsl_parse_state(struct gl_context *_ctx,
    this->language_version = this->forced_language_version ?
       this->forced_language_version : this->language_version;
    set_valid_gl_and_glsl_versions(NULL);
-   set_legacy_extension_defaults();
 }
 
 /**
@@ -446,17 +445,6 @@ _mesa_glsl_parse_state::set_valid_gl_and_glsl_versions(YYLTYPE *locp)
    }
 }
 
-void
-_mesa_glsl_parse_state::set_legacy_extension_defaults()
-{
-   if (!consts->AllowGLSLLegacyCompatibility || consts->ForceGLSLExtensionsWarn)
-      return;
-
-   const bool legacy = !es_shader && language_version <= 120;
-   EXT_gpu_shader4_enable = legacy && exts->EXT_gpu_shader4;
-   ARB_shader_texture_lod_enable = legacy && exts->ARB_shader_texture_lod;
-}
-
 /**
  * Process a GLSL #version directive.
  *
@@ -525,7 +513,6 @@ _mesa_glsl_parse_state::process_version_directive(YYLTYPE *locp, int version,
                          (!this->es_shader && this->language_version < 140);
 
    set_valid_gl_and_glsl_versions(locp);
-   set_legacy_extension_defaults();
 }
 
 

@@ -1244,8 +1244,6 @@ void st_init_extensions(struct pipe_screen *screen,
       consts->DefaultGLSLVersion = options->default_glsl_version;
 
    consts->ForceCompatShaders = options->force_compat_shaders;
-   consts->AllowGLSLLegacyCompatibility =
-      api == API_OPENGL_COMPAT && options->allow_glsl_legacy_compatibility;
 
    consts->AllowExtraPPTokens = options->allow_extra_pp_tokens;
 

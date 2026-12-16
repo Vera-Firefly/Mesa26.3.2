@@ -4172,7 +4172,6 @@ link_varyings(const struct pipe_screen *screen,
        * the same thing for TCS, TES, and GS inputs.
        */
       if (!prog->IsES && prog->GLSL_Version <= 120 &&
-          !consts->AllowGLSLLegacyCompatibility &&
           prog->_LinkedShaders[MESA_SHADER_FRAGMENT] &&
           prog->last_vert_prog) {
          nir_shader *prev = prog->last_vert_prog->nir;

@@ -176,7 +176,6 @@ struct st_config_options
    bool allow_vertex_texture_bias;
    bool force_compat_shaders;
    bool force_glsl_extensions_warn;
-   bool allow_glsl_legacy_compatibility;
    unsigned force_glsl_version;
    unsigned default_glsl_version;
    bool allow_extra_pp_tokens;
